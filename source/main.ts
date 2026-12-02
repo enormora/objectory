@@ -128,6 +128,7 @@ type ShapeBuiltByFactory<T> = T extends FactoryLike<infer Shape> ? Shape : never
 
 export type OverridesHelper<T> = [ShapeBuiltByFactory<T>] extends [never]
     ? T extends ArrayFactoryValue<infer U> ? readonly (Overrides<ShapeToGeneratorReturnValue<U>> | undefined)[]
+    // eslint-disable-next-line @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334
     : T extends readonly (infer U)[] ? readonly (OverridesHelper<U> | undefined)[]
     : T
     : Extract<T, null | undefined> | FactoryOverride<ShapeBuiltByFactory<T>, ShapeBuiltByFactory<T>>;
@@ -170,12 +171,14 @@ type TupleToGeneratorReturnValue<TupleShape> = {
     readonly [Index in keyof TupleShape]: ShapeToGeneratorReturnValueHelper<TupleShape[Index]>;
 };
 
+/* eslint-disable @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334 */
 type TupleArrayFactory<TupleShape extends { readonly length: number; }> = TupleShape extends
     readonly (infer ItemShape)[]
     ? [ItemShape] extends [Record<string, AllowedObjectShapeValues>]
         ? ArrayFactoryValue<Extract<ItemShape, Record<string, AllowedObjectShapeValues>>, TupleShape['length']>
     : never
     : never;
+/* eslint-enable @stylistic/no-extra-parens -- end of the eslint-stylistic/eslint-stylistic#1334 workaround */
 
 type ShapePart<T> = Exclude<T, null | undefined>;
 
@@ -187,6 +190,7 @@ type WholeShapeFactory<T> = [ShapePart<T>] extends [readonly unknown[]] ? never
 type NonObjectGeneratorValue<T> = T extends Record<string, AllowedObjectShapeValues> ? never
     : DistributedShapeToGeneratorReturnValue<T>;
 
+// eslint-disable-next-line @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334
 type DistributedShapeToGeneratorReturnValue<T> = T extends readonly (infer ItemShape)[]
     ? number extends T['length']
         ? ArrayItemToGeneratorReturnValue<ItemShape> | readonly ShapeToGeneratorReturnValueHelper<ItemShape>[]
@@ -212,6 +216,7 @@ type GeneratedObjectToShape<T> = {
 
 type GeneratedObjectToShapeHelper<T> = T extends ObjectoryFactory<infer U> ? U
     : T extends ArrayFactoryValue<infer U> ? readonly GeneratedArrayItemShape<U>[]
+    // eslint-disable-next-line @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334
     : T extends readonly (infer U)[] ? readonly GeneratedObjectToShapeHelper<U>[]
     : T;
 
