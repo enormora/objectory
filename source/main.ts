@@ -1,4 +1,4 @@
-/* eslint-disable @stylistic/operator-linebreak, @stylistic/indent -- conflicts with dprint */
+/* eslint-disable @stylistic/indent -- conflicts with dprint */
 import { addValueAtPath, normalizePath, removePropertyAtPath, setValueAtPath } from './path-operations.ts';
 import type { ElementsForOptions, LengthForOptions } from './array-lengths.ts';
 import type { ArrayFactoryOptions, BuildListOptions, BuildOptions } from './factory-options.ts';
@@ -42,26 +42,26 @@ type Forbid<Keys extends PropertyKey> = Readonly<Partial<Record<Keys, never>>>;
 type UnionToIntersection<Union> = (Union extends unknown ? (argument: Union) => void : never) extends
     (argument: infer Intersection) => void ? Intersection : never;
 
-type IsUnion<Candidate, Copy = Candidate> = Candidate extends unknown ? ([Copy] extends [Candidate] ? false : true)
+type IsUnion<Candidate, Copy = Candidate> = Candidate extends unknown ? [Copy] extends [Candidate] ? false : true
     : never;
 
 type OverridesForShape<Shape> = Shape extends AnyOverridableShape ? Overrides<ShapeToGeneratorReturnValue<Shape>>
     : never;
 
 type DiscriminatingKeys<Default, Target> = {
-    [Key in keyof Target]-?: Key extends keyof Default ? (Default[Key] extends Target[Key] ? never : Key) : never;
+    [Key in keyof Target]-?: Key extends keyof Default ? Default[Key] extends Target[Key] ? never : Key : never;
 }[keyof Target];
 
 type KeysToOverride<Default, Target> = Exclude<keyof Target, DiscriminatingKeys<Default, Target>>;
 
 type VariantBranch<Union, Default, Target> =
-    & Forbid<Exclude<AllKeys<Union>, keyof Target>>
-    & OverridesForShape<Pick<Target, KeysToOverride<Default, Target>>>
-    & Pick<Target, DiscriminatingKeys<Default, Target> & keyof Target>;
+    Forbid<Exclude<AllKeys<Union>, keyof Target>> &
+    OverridesForShape<Pick<Target, KeysToOverride<Default, Target>>> &
+    Pick<Target, DiscriminatingKeys<Default, Target> & keyof Target>;
 
 type SharedBranch<Union> =
-    & Forbid<Exclude<AllKeys<Union>, keyof Union>>
-    & UnionToIntersection<Union extends unknown ? OverridesForShape<Pick<Union, keyof Union>> : never>;
+    Forbid<Exclude<AllKeys<Union>, keyof Union>> &
+    UnionToIntersection<Union extends unknown ? OverridesForShape<Pick<Union, keyof Union>> : never>;
 
 type VariantBranches<Union, Default, Members> = Members extends unknown ? VariantBranch<Union, Default, Members>
     : never;
@@ -127,9 +127,10 @@ type FactoryLike<Shape> = { readonly build: (...args: never) => Shape; readonly 
 type ShapeBuiltByFactory<T> = T extends FactoryLike<infer Shape> ? Shape : never;
 
 export type OverridesHelper<T> = [ShapeBuiltByFactory<T>] extends [never]
-    ? (T extends ArrayFactoryValue<infer U> ? readonly (Overrides<ShapeToGeneratorReturnValue<U>> | undefined)[]
-        : T extends readonly (infer U)[] ? readonly (OverridesHelper<U> | undefined)[]
-        : T)
+    ? T extends ArrayFactoryValue<infer U> ? readonly (Overrides<ShapeToGeneratorReturnValue<U>> | undefined)[]
+    // eslint-disable-next-line @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334
+    : T extends readonly (infer U)[] ? readonly (OverridesHelper<U> | undefined)[]
+    : T
     : Extract<T, null | undefined> | FactoryOverride<ShapeBuiltByFactory<T>, ShapeBuiltByFactory<T>>;
 
 export type ObjectoryFactory<
@@ -170,12 +171,14 @@ type TupleToGeneratorReturnValue<TupleShape> = {
     readonly [Index in keyof TupleShape]: ShapeToGeneratorReturnValueHelper<TupleShape[Index]>;
 };
 
+/* eslint-disable @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334 */
 type TupleArrayFactory<TupleShape extends { readonly length: number; }> = TupleShape extends
     readonly (infer ItemShape)[]
-    ? ([ItemShape] extends [Record<string, AllowedObjectShapeValues>]
+    ? [ItemShape] extends [Record<string, AllowedObjectShapeValues>]
         ? ArrayFactoryValue<Extract<ItemShape, Record<string, AllowedObjectShapeValues>>, TupleShape['length']>
-        : never)
+    : never
     : never;
+/* eslint-enable @stylistic/no-extra-parens -- end of the eslint-stylistic/eslint-stylistic#1334 workaround */
 
 type ShapePart<T> = Exclude<T, null | undefined>;
 
@@ -187,6 +190,7 @@ type WholeShapeFactory<T> = [ShapePart<T>] extends [readonly unknown[]] ? never
 type NonObjectGeneratorValue<T> = T extends Record<string, AllowedObjectShapeValues> ? never
     : DistributedShapeToGeneratorReturnValue<T>;
 
+// eslint-disable-next-line @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334
 type DistributedShapeToGeneratorReturnValue<T> = T extends readonly (infer ItemShape)[]
     ? number extends T['length']
         ? ArrayItemToGeneratorReturnValue<ItemShape> | readonly ShapeToGeneratorReturnValueHelper<ItemShape>[]
@@ -195,8 +199,8 @@ type DistributedShapeToGeneratorReturnValue<T> = T extends readonly (infer ItemS
     : T;
 
 export type ShapeToGeneratorReturnValueHelper<T> =
-    | DistributedShapeToGeneratorReturnValue<T>
-    | WholeShapeFactory<T>;
+    DistributedShapeToGeneratorReturnValue<T> |
+    WholeShapeFactory<T>;
 
 type PropertyGeneratorValue<Value> = true extends IsUnion<ShapePart<Value>>
     ? NonObjectGeneratorValue<Value> | WholeShapeFactory<Value>
@@ -212,6 +216,7 @@ type GeneratedObjectToShape<T> = {
 
 type GeneratedObjectToShapeHelper<T> = T extends ObjectoryFactory<infer U> ? U
     : T extends ArrayFactoryValue<infer U> ? readonly GeneratedArrayItemShape<U>[]
+    // eslint-disable-next-line @stylistic/no-extra-parens -- false positive, see https://github.com/eslint-stylistic/eslint-stylistic/issues/1334
     : T extends readonly (infer U)[] ? readonly GeneratedObjectToShapeHelper<U>[]
     : T;
 
@@ -228,9 +233,9 @@ export type AnyFunction = (...args: readonly any[]) => unknown;
 export type BaseTypes = AnyFunction | Date | bigint | boolean | number | string | symbol | null | undefined;
 
 export type AllowedObjectShapeValues =
-    | BaseTypes
-    | readonly AllowedObjectShapeValues[]
-    | { readonly [key: string]: AllowedObjectShapeValues; };
+    BaseTypes |
+    readonly AllowedObjectShapeValues[] |
+    { readonly [key: string]: AllowedObjectShapeValues; };
 
 type ObjectShapeValueOf<Value> = Value extends BaseTypes ? Value : ObjectShapeOf<Value>;
 
@@ -239,10 +244,10 @@ export type ObjectShapeOf<Shape> = Shape extends BaseTypes ? never : {
 };
 
 export type AllowedGeneratorReturnShape =
-    | ArrayFactoryValue<Record<string, AllowedObjectShapeValues>>
-    | BaseTypes
-    | ObjectoryFactory<Record<string, AllowedObjectShapeValues>>
-    | readonly AllowedGeneratorReturnShape[];
+    ArrayFactoryValue<Record<string, AllowedObjectShapeValues>> |
+    BaseTypes |
+    ObjectoryFactory<Record<string, AllowedObjectShapeValues>> |
+    readonly AllowedGeneratorReturnShape[];
 
 function toNestedOverride(override: unknown): FactoryOverride<AnyOverridableShape, AnyOverridableShape> {
     return (override ?? {}) as FactoryOverride<AnyOverridableShape, AnyOverridableShape>;
@@ -598,6 +603,10 @@ export type CoveredShape<Variants extends VariantList> = ShapeBuiltBy<Variants[n
 
 export type DefaultVariantShape<Variants extends VariantList> = ShapeBuiltBy<Variants[0]>;
 
+function unsupportedGenerator(): never {
+    throw new TypeError('A union factory builds through its variants, so it has no generator of its own');
+}
+
 export function createUnionFactory<const Variants extends VariantList>(
     variants: Variants
 ): ObjectoryFactory<CoveredShape<Variants>, CoveredShape<Variants> & DefaultVariantShape<Variants>> {
@@ -613,10 +622,6 @@ export function createUnionFactory<const Variants extends VariantList>(
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the selected variant builds a member of the union
         return variant[buildAtPathSymbol](overrides as never, pathPrefix) as CoveredShape<Variants>;
-    }
-
-    function unsupportedGenerator(): never {
-        throw new TypeError('A union factory builds through its variants, so it has no generator of its own');
     }
 
     return instantiateFactory(unsupportedGenerator, {}, materializeSelectedVariant);
