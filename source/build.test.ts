@@ -392,20 +392,21 @@ test('build() works with undefined types', function () {
     });
 });
 
+function increment(value: number): number {
+    return value + 1;
+}
+
 test('build() works with functions', function () {
-    const fn = function (value: number): number {
-        return value + 1;
-    };
     const factory = createFactory<{ readonly foo: (value: number) => number; }>(function () {
         return {
-            foo: fn
+            foo: increment
         };
     });
 
     const actual = factory.build();
 
     assert.deepStrictEqual(actual, {
-        foo: fn
+        foo: increment
     });
 });
 

@@ -91,11 +91,11 @@ test('an override of a shared key stays in the default variant', function () {
             }
 
             const factory = unionFactoryFor(plan);
-            const [ sharedKey ] = plan.sharedKeys;
-            const built = buildWith(factory, { [sharedKey ?? '']: 'changed' });
+            const [ sharedKey = '' ] = plan.sharedKeys;
+            const built = buildWith(factory, { [sharedKey]: 'changed' });
 
             assert.strictEqual(built[plan.discriminator], 'variant-0');
-            assert.strictEqual(built[sharedKey ?? ''], 'changed');
+            assert.strictEqual(built[sharedKey], 'changed');
         }),
         { numRuns: runs, seed }
     );
