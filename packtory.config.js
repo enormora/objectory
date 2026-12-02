@@ -36,7 +36,7 @@ export async function buildConfiguration() {
         commonPackageSettings: {
             sourcesFolder,
             mainPackageManifest: packageJson,
-            deadCodeElimination: { enabled: true, pureConstructors: [ 'Set' ] },
+            deadCodeElimination: { enabled: true },
             includeSourceMapFiles: true,
             publishSettings: {
                 access: 'public',
