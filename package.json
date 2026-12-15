@@ -23,7 +23,7 @@
         "@enormora/tsconfig-node": "0.0.3",
         "@packtory/cli": "0.0.132",
         "@packtory/github-release-gate": "0.0.93",
-        "eslint": "10.16.0",
+        "eslint": "10.17.0",
         "fast-check": "4.11.0",
         "rust-just": "1.59.0",
         "tstyche": "7.2.5",
