@@ -421,36 +421,28 @@ function materializeValue(
     return materializeLeafValue(value, normalizedOverride);
 }
 
-function applyOverrides<GeneratedObject extends Readonly<Record<string, unknown>>>(
-    generatedObject: GeneratedObject,
-    overrides: Overrides<GeneratedObject>,
-    pathPrefix: string
-): GeneratedObjectToShape<GeneratedObject> {
-    const keys = new Set<keyof GeneratedObject>([
-        ...(Object.keys(generatedObject) as (keyof GeneratedObject)[]),
-        ...(Object.keys(overrides) as (keyof GeneratedObject)[])
-    ]);
+type OverrideRecord = Readonly<Record<string, unknown>>;
 
-    const entries: [keyof GeneratedObject, GeneratedObjectToShapeHelper<GeneratedObject[keyof GeneratedObject]>][] = [];
+function applyOverrides(
+    generatedObject: Readonly<Record<string, unknown>>,
+    overrides: OverrideRecord,
+    pathPrefix: string
+): Readonly<Record<string, unknown>> {
+    const keys = new Set([ ...Object.keys(generatedObject), ...Object.keys(overrides) ]);
+    const entries: [string, unknown][] = [];
 
     for (const key of keys) {
         const value = generatedObject[key];
-        const path = rootPath(pathPrefix, String(key));
+        const path = rootPath(pathPrefix, key);
         const hasOverride = Object.hasOwn(overrides, key);
         const overrideValue = hasOverride
             ? createOverrideWrapper(assertOverrideContainsNoFactories(overrides[key], path.fromRoot))
             : noOverrideMarker;
-        const materialized = materializeValue(value, overrideValue, path);
-
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- ok in this case
-        entries.push([ key, materialized as GeneratedObjectToShapeHelper<GeneratedObject[typeof key]> ]);
+        entries.push([ key, materializeValue(value, overrideValue, path) ]);
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- ok in this case
-    return Object.fromEntries(entries) as GeneratedObjectToShape<GeneratedObject>;
+    return Object.fromEntries(entries);
 }
-
-type OverrideRecord = Readonly<Record<string, unknown>>;
 
 function mergeOverrides(base: OverrideRecord, extension: OverrideRecord): OverrideRecord {
     return { ...base, ...extension };
@@ -483,11 +475,8 @@ function applyGenerator<ObjectShape extends Record<string, AllowedObjectShapeVal
     overrides: OverrideRecord,
     pathPrefix: string
 ): ObjectShape {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- an override is a plain record
-    const generatedOverrides = overrides as Overrides<ShapeToGeneratorReturnValue<ObjectShape>>;
-
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- ok in this case
-    return applyOverrides(generatorFunction(), generatedOverrides, pathPrefix) as ObjectShape;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Materialization resolves the typed generator and overrides into their declared shape.
+    return applyOverrides(generatorFunction(), overrides, pathPrefix) as ObjectShape;
 }
 
 function instantiateFactory<ObjectShape extends Record<string, AllowedObjectShapeValues>>(
