@@ -37,6 +37,8 @@ jobs:
                   node-version: ${{ matrix.node-version }}
             - name: Install dependencies
               run: npm clean-install
+            - name: Static analysis
+              run: npx just lint
             - name: Run all tests
               run: npx just test
             - name: Publish dry run
