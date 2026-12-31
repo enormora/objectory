@@ -1,6 +1,14 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import fc from 'fast-check';
+import {
+    type Arbitrary,
+    assert as assertProperty,
+    constant,
+    integer,
+    property as defineProperty,
+    subarray,
+    tuple
+} from 'fast-check';
 import { isRecord } from './record.ts';
 import {
     buildFactory,
@@ -16,29 +24,29 @@ import {
 const runs = 300;
 const seed = 20_260_826;
 
-function overrideArbitraryFor(shape: GeneratedShape): fc.Arbitrary<UntypedOverride> {
+function overrideArbitraryFor(shape: GeneratedShape): Arbitrary<UntypedOverride> {
     const entries = Object.entries(shape).map(function toEntry([ name, property ]) {
         if (property.kind === 'leaf') {
-            return fc.constant([ name, 'overridden' ] as const);
+            return constant([ name, 'overridden' ] as const);
         }
 
         if (property.kind === 'valueArray') {
-            return fc.constant([ name, [ 'overridden' ] ] as const);
+            return constant([ name, [ 'overridden' ] ] as const);
         }
 
         if (property.kind === 'nestedFactory') {
-            return fc.constant([ name, {} ] as const);
+            return constant([ name, {} ] as const);
         }
 
-        return fc.constant([ name, [] ] as const);
+        return constant([ name, [] ] as const);
     });
 
-    return fc.subarray(entries, { minLength: 0 }).chain(function pick(chosen) {
+    return subarray(entries, { minLength: 0 }).chain(function pick(chosen) {
         if (chosen.length === 0) {
-            return fc.constant({});
+            return constant({});
         }
 
-        return fc.tuple(...chosen).map(function toOverride(pairs) {
+        return tuple(...chosen).map(function toOverride(pairs) {
             return Object.fromEntries(pairs);
         });
     });
@@ -73,13 +81,13 @@ function collectSymbolKeys(value: unknown): readonly symbol[] {
     return [];
 }
 
-test('every override is either observable in the built object or throws', function () {
-    fc.assert(
-        fc.property(shapeArbitrary(), function checkOverridesApply(shape) {
+test('every override is either observable in the built object or throws', async function () {
+    await assertProperty(
+        defineProperty(shapeArbitrary(), async function checkOverridesApply(shape) {
             const factory = buildFactory(shape);
 
-            fc.assert(
-                fc.property(overrideArbitraryFor(shape), function checkOverride(override) {
+            await assertProperty(
+                defineProperty(overrideArbitraryFor(shape), function checkOverride(override) {
                     const built = buildWith(factory, override);
 
                     for (const [ name, value ] of Object.entries(override)) {
@@ -103,9 +111,9 @@ test('every override is either observable in the built object or throws', functi
     );
 });
 
-test('the built key set is the generated keys together with the override keys', function () {
-    fc.assert(
-        fc.property(shapeArbitrary(), function checkKeys(shape) {
+test('the built key set is the generated keys together with the override keys', async function () {
+    await assertProperty(
+        defineProperty(shapeArbitrary(), function checkKeys(shape) {
             const built = buildFactory(shape).build();
 
             assert.deepStrictEqual(sortedKeys(built), sortedKeys(shape));
@@ -114,9 +122,9 @@ test('the built key set is the generated keys together with the override keys', 
     );
 });
 
-test('no internal marker ever reaches the built object', function () {
-    fc.assert(
-        fc.property(shapeArbitrary(), function checkNoMarkers(shape) {
+test('no internal marker ever reaches the built object', async function () {
+    await assertProperty(
+        defineProperty(shapeArbitrary(), function checkNoMarkers(shape) {
             const factory = buildFactory(shape);
             const override = Object.fromEntries(
                 Object
@@ -135,9 +143,9 @@ test('no internal marker ever reaches the built object', function () {
     );
 });
 
-test('build() does not mutate the overrides it was given', function () {
-    fc.assert(
-        fc.property(shapeArbitrary(), function checkPurity(shape) {
+test('build() does not mutate the overrides it was given', async function () {
+    await assertProperty(
+        defineProperty(shapeArbitrary(), function checkPurity(shape) {
             const factory = buildFactory(shape);
             const override = Object.fromEntries(
                 Object
@@ -159,9 +167,9 @@ test('build() does not mutate the overrides it was given', function () {
     );
 });
 
-test('building twice with the same overrides gives a deeply equal result', function () {
-    fc.assert(
-        fc.property(shapeArbitrary(), function checkDeterminism(shape) {
+test('building twice with the same overrides gives a deeply equal result', async function () {
+    await assertProperty(
+        defineProperty(shapeArbitrary(), function checkDeterminism(shape) {
             const factory = buildFactory(shape);
 
             assert.deepStrictEqual(factory.build(), factory.build());
@@ -170,9 +178,9 @@ test('building twice with the same overrides gives a deeply equal result', funct
     );
 });
 
-test('an override array length always wins over the generated length', function () {
-    fc.assert(
-        fc.property(shapeArbitrary(), fc.integer({ min: 0, max: 4 }), function checkLength(shape, length) {
+test('an override array length always wins over the generated length', async function () {
+    await assertProperty(
+        defineProperty(shapeArbitrary(), integer({ min: 0, max: 4 }), function checkLength(shape, length) {
             const factory = buildFactory(shape);
             const arrayNames = Object
                 .entries(shape)
@@ -200,13 +208,13 @@ test('an override array length always wins over the generated length', function 
     );
 });
 
-test('an override of the wrong kind is never silently dropped', function () {
-    fc.assert(
-        fc.property(shapeArbitrary(), function checkNoSilentDrop(shape) {
+test('an override of the wrong kind is never silently dropped', async function () {
+    await assertProperty(
+        defineProperty(shapeArbitrary(), async function checkNoSilentDrop(shape) {
             const factory = buildFactory(shape);
 
-            fc.assert(
-                fc.property(mismatchedOverrideArbitrary(shape), function checkMismatch({ name, value }) {
+            await assertProperty(
+                defineProperty(mismatchedOverrideArbitrary(shape), function checkMismatch({ name, value }) {
                     if (name === '') {
                         return;
                     }
