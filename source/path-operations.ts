@@ -1,6 +1,6 @@
 import { isRecord } from './record.ts';
 
-export type PathSegment = number | string;
+type PathSegment = number | string;
 
 type Path = readonly PathSegment[];
 

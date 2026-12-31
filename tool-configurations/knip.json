@@ -1,0 +1,25 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "entry": [
+        "source/main.ts!",
+        "source/**/*.test.ts",
+        "source/**/*.property.ts",
+        "source/**/*.type-test.ts",
+        "tool-configurations/*.config.js",
+        "packtory.config.js"
+    ],
+    "project": [
+        "source/**/*.ts!",
+        "!source/**/*.test.ts!",
+        "!source/**/*.property.ts!",
+        "!source/**/*.type-test.ts!",
+        "!source/**/*.test-support.ts!",
+        "*.js",
+        "tool-configurations/*.js"
+    ],
+    "ignoreDependencies": [
+        "@ls-lint/ls-lint",
+        "@packtory/github-release-gate",
+        "jscpd"
+    ]
+}

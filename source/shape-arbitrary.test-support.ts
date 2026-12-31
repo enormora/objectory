@@ -10,7 +10,7 @@ type LeafValue = Date | boolean | number | string | null;
 
 type PropertyKind = 'arrayFactory' | 'factoryArray' | 'leaf' | 'nestedFactory' | 'valueArray';
 
-export type GeneratedProperty = {
+type GeneratedProperty = {
     readonly kind: PropertyKind;
     readonly value: LeafValue;
     readonly values: readonly LeafValue[];
