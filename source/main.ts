@@ -71,16 +71,6 @@ type UnionOverride<Union, Default> = SharedBranch<Union> | VariantBranches<Union
 type FactoryOverride<ObjectShape, Default> = true extends IsUnion<ObjectShape> ? UnionOverride<ObjectShape, Default>
     : Overrides<ShapeToGeneratorReturnValue<Extract<ObjectShape, AnyOverridableShape>>>;
 
-function emptyOverrides<ObjectShape extends AnyOverridableShape, DefaultShape extends ObjectShape>(): FactoryOverride<
-    ObjectShape,
-    DefaultShape
-> {
-    const noOverrides: unknown = {};
-
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- an empty override fits every branch
-    return noOverrides as FactoryOverride<ObjectShape, DefaultShape>;
-}
-
 type UseCreateUnionFactory = 'objectory: this shape is a union of object types, use createUnionFactory() instead';
 
 type GeneratedShapeOrRejection<ObjectShape extends AnyOverridableShape> = true extends IsUnion<ObjectShape>
@@ -484,20 +474,20 @@ function instantiateFactory<ObjectShape extends Record<string, AllowedObjectShap
     defaultOverrides: OverrideRecord,
     materializeShape: BuildShape<ObjectShape>
 ): ObjectoryFactory<ObjectShape> {
-    const factory: ObjectoryFactory<ObjectShape> = {
+    const factory: ObjectoryFactory<ObjectShape> & { readonly [buildAtPathSymbol]: BuildShape<ObjectShape>; } = {
         build(overrides, options) {
-            const built = factory[buildAtPathSymbol](overrides ?? emptyOverrides(), '');
+            const built = factory[buildAtPathSymbol](overrides ?? {}, '');
 
             return options?.freeze === true ? deepFreeze(built) : built;
         },
-        [buildAtPathSymbol](overrides, pathPrefix) {
-            return materializeShape(mergeOverrides(defaultOverrides, overrides as OverrideRecord), pathPrefix);
+        [buildAtPathSymbol](overrides: OverrideRecord, pathPrefix) {
+            return materializeShape(mergeOverrides(defaultOverrides, overrides), pathPrefix);
         },
         asArray(options) {
             return createArrayFactory(factory, options);
         },
         withOverrides(overrides) {
-            const merged = mergeOverrides(defaultOverrides, overrides as OverrideRecord);
+            const merged = mergeOverrides(defaultOverrides, overrides);
 
             return instantiateFactory(generatorFunction, merged, materializeShape);
         },
