@@ -1,4 +1,16 @@
-import fc from 'fast-check';
+import {
+    type Arbitrary,
+    array,
+    boolean,
+    constant,
+    constantFrom,
+    integer,
+    letrec,
+    oneof,
+    string,
+    tuple,
+    uniqueArray
+} from 'fast-check';
 import {
     createFactory,
     type AllowedObjectShapeValues,
@@ -31,13 +43,13 @@ const factoryKinds: ReadonlySet<PropertyKind> = new Set([ 'arrayFactory', 'facto
 const maxArrayLength = 3;
 const wrongKindValues: readonly unknown[] = [ null, 'a string', maxArrayLength, new Date(0), true ];
 
-function leafValueArbitrary(): fc.Arbitrary<LeafValue> {
-    return fc.oneof(
-        fc.string({ maxLength: 4 }),
-        fc.integer({ min: -20, max: 20 }),
-        fc.boolean(),
-        fc.constant(null),
-        fc.constant(new Date(0))
+function leafValueArbitrary(): Arbitrary<LeafValue> {
+    return oneof(
+        string({ maxLength: 4 }),
+        integer({ min: -20, max: 20 }),
+        boolean(),
+        constant(null),
+        constant(new Date(0))
     );
 }
 
@@ -54,11 +66,11 @@ function shapeFromNames(
     }));
 }
 
-export function shapeArbitrary(): fc.Arbitrary<GeneratedShape> {
-    const { shape } = fc.letrec<{ readonly property: GeneratedProperty; readonly shape: GeneratedShape; }>(
+export function shapeArbitrary(): Arbitrary<GeneratedShape> {
+    const { shape } = letrec<{ readonly property: GeneratedProperty; readonly shape: GeneratedShape; }>(
         function build(tie) {
             return {
-                property: fc.oneof(
+                property: oneof(
                     {
                         arbitrary: leafValueArbitrary().map(function toLeaf(value) {
                             return { ...emptyProperty('leaf'), value };
@@ -67,8 +79,7 @@ export function shapeArbitrary(): fc.Arbitrary<GeneratedShape> {
                         weight: 3
                     },
                     {
-                        arbitrary: fc
-                            .array(leafValueArbitrary(), { maxLength: maxArrayLength })
+                        arbitrary: array(leafValueArbitrary(), { maxLength: maxArrayLength })
                             .map(function toValueArray(values) {
                                 return { ...emptyProperty('valueArray'), values };
                             }),
@@ -81,27 +92,23 @@ export function shapeArbitrary(): fc.Arbitrary<GeneratedShape> {
                         weight: 2
                     },
                     {
-                        arbitrary: fc
-                            .tuple(tie('shape'), fc.integer({ min: 0, max: maxArrayLength }))
+                        arbitrary: tuple(tie('shape'), integer({ min: 0, max: maxArrayLength }))
                             .map(function toArrayFactory([ nested, length ]) {
                                 return { ...emptyProperty('arrayFactory'), length, shapes: [ nested ] };
                             }),
                         weight: 1
                     },
                     {
-                        arbitrary: fc
-                            .array(tie('shape'), { minLength: 1, maxLength: 2 })
+                        arbitrary: array(tie('shape'), { minLength: 1, maxLength: 2 })
                             .map(function toFactoryArray(shapes) {
                                 return { ...emptyProperty('factoryArray'), shapes };
                             }),
                         weight: 1
                     }
                 ),
-                shape: fc
-                    .uniqueArray(fc.constantFrom(...propertyNames), { minLength: 1, maxLength: 4 })
+                shape: uniqueArray(constantFrom(...propertyNames), { minLength: 1, maxLength: 4 })
                     .chain(function withProperties(names) {
-                        return fc
-                            .array(tie('property'), { minLength: names.length, maxLength: names.length })
+                        return array(tie('property'), { minLength: names.length, maxLength: names.length })
                             .map(function toShape(properties) {
                                 return shapeFromNames(names, properties);
                             });
@@ -171,7 +178,7 @@ export function elementsAt(built: UntypedOverride, name: string): readonly unkno
 
 export type MismatchedOverride = { readonly name: string; readonly value: unknown; };
 
-export function mismatchedOverrideArbitrary(shape: GeneratedShape): fc.Arbitrary<MismatchedOverride> {
+export function mismatchedOverrideArbitrary(shape: GeneratedShape): Arbitrary<MismatchedOverride> {
     const candidates = Object
         .entries(shape)
         .filter(function takesRecordOrArray([ , property ]) {
@@ -184,8 +191,8 @@ export function mismatchedOverrideArbitrary(shape: GeneratedShape): fc.Arbitrary
         });
 
     if (candidates.length === 0) {
-        return fc.constant({ name: '', value: undefined });
+        return constant({ name: '', value: undefined });
     }
 
-    return fc.constantFrom(...candidates);
+    return constantFrom(...candidates);
 }

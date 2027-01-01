@@ -1,6 +1,14 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import fc from 'fast-check';
+import {
+    type Arbitrary,
+    assert as assertProperty,
+    constantFrom,
+    integer,
+    property as defineProperty,
+    tuple,
+    uniqueArray
+} from 'fast-check';
 import { createUnionFactory } from './main.ts';
 import { buildFactory, buildWith, type AnyFactory, type GeneratedShape } from './shape-arbitrary.test-support.ts';
 
@@ -16,12 +24,11 @@ type VariantPlan = {
 const sharedNames = [ 'id', 'label', 'weight' ] as const;
 const exclusiveNames = [ 'onlyA', 'onlyB', 'onlyC' ] as const;
 
-function variantPlanArbitrary(): fc.Arbitrary<VariantPlan> {
-    return fc
-        .tuple(
-            fc.uniqueArray(fc.constantFrom(...sharedNames), { minLength: 0, maxLength: 3 }),
-            fc.integer({ min: 2, max: 3 })
-        )
+function variantPlanArbitrary(): Arbitrary<VariantPlan> {
+    return tuple(
+        uniqueArray(constantFrom(...sharedNames), { minLength: 0, maxLength: 3 }),
+        integer({ min: 2, max: 3 })
+    )
         .map(function toPlan([ shared, variantCount ]) {
             return {
                 discriminator: 'kind',
@@ -59,9 +66,9 @@ function unionFactoryFor(plan: VariantPlan): AnyFactory {
     return createUnionFactory([ first, ...rest ]);
 }
 
-test('switching variant leaves no key exclusive to another variant behind', function () {
-    fc.assert(
-        fc.property(variantPlanArbitrary(), function checkVariantIntegrity(plan) {
+test('switching variant leaves no key exclusive to another variant behind', async function () {
+    await assertProperty(
+        defineProperty(variantPlanArbitrary(), function checkVariantIntegrity(plan) {
             const factory = unionFactoryFor(plan);
 
             plan.exclusiveKeys.forEach(function checkTarget(_keys, index) {
@@ -83,9 +90,9 @@ test('switching variant leaves no key exclusive to another variant behind', func
     );
 });
 
-test('an override of a shared key stays in the default variant', function () {
-    fc.assert(
-        fc.property(variantPlanArbitrary(), function checkSharedOverride(plan) {
+test('an override of a shared key stays in the default variant', async function () {
+    await assertProperty(
+        defineProperty(variantPlanArbitrary(), function checkSharedOverride(plan) {
             if (plan.sharedKeys.length === 0) {
                 return;
             }
@@ -101,9 +108,9 @@ test('an override of a shared key stays in the default variant', function () {
     );
 });
 
-test('the built value always matches exactly one registered variant', function () {
-    fc.assert(
-        fc.property(variantPlanArbitrary(), fc.integer({ min: 0, max: 2 }), function checkMembership(plan, target) {
+test('the built value always matches exactly one registered variant', async function () {
+    await assertProperty(
+        defineProperty(variantPlanArbitrary(), integer({ min: 0, max: 2 }), function checkMembership(plan, target) {
             const factory = unionFactoryFor(plan);
             const index = target % plan.exclusiveKeys.length;
             const built = buildWith(factory, { [plan.discriminator]: `variant-${index}` });
